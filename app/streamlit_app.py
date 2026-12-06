@@ -15,22 +15,34 @@ def load_model():
     return joblib.load(MODEL_PATH)
 
 
+
 @st.cache_data
 def load_examples():
     names = load_feature_names()
+
     features = pd.read_csv(
         DATA_DIR / "train" / "X_train.txt",
         sep=r"\s+",
         header=None,
         names=names,
-        nrows=5,
     )
+
     labels = pd.read_csv(
         DATA_DIR / "train" / "y_train.txt",
         header=None,
-        nrows=5,
     ).iloc[:, 0]
-    return features, labels
+
+    # Select the first observation belonging to each activity.
+    selected_indices = [
+        labels[labels == activity].index[0]
+        for activity in sorted(labels.unique())
+    ]
+
+    examples = features.iloc[selected_indices].reset_index(drop=True)
+    example_labels = labels.iloc[selected_indices].reset_index(drop=True)
+
+    return examples, example_labels
+
 
 
 def validate_observation(observation):
