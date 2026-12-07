@@ -2,6 +2,7 @@
 import html
 
 import joblib
+import numpy as np
 import pandas as pd
 import streamlit as st
 
@@ -701,6 +702,9 @@ def validate_observation(observation: pd.DataFrame) -> pd.DataFrame:
 
     if observation.isna().any().any():
         raise ValueError("Input contains missing feature values.")
+
+    if not np.isfinite(observation.to_numpy(dtype=float)).all():
+        raise ValueError("Input contains infinite or non-finite feature values.")
 
     return observation
 
