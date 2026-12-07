@@ -15,6 +15,26 @@ required = [
     "src/models.py",
     "src/train.py",
     "results/smartmove_test_sample.csv",
+    "models/best_model.joblib",
+    "models/best_model.json",
+    "results/cv_search.csv",
+    "results/test_metrics.csv",
+    "results/feature_selection.csv",
+    "results/permutation_importance.csv",
+    "results/knn_scaling_comparison.csv",
+    "results/confusion_knn.csv",
+    "results/confusion_logistic_regression.csv",
+    "results/confusion_random_forest.csv",
+    "results/confusion_svm_linear.csv",
+    "results/confusion_svm_rbf.csv",
+    "data/UCI HAR Dataset/activity_labels.txt",
+    "data/UCI HAR Dataset/features.txt",
+    "data/UCI HAR Dataset/train/X_train.txt",
+    "data/UCI HAR Dataset/train/y_train.txt",
+    "data/UCI HAR Dataset/train/subject_train.txt",
+    "data/UCI HAR Dataset/test/X_test.txt",
+    "data/UCI HAR Dataset/test/y_test.txt",
+    "data/UCI HAR Dataset/test/subject_test.txt",
 ]
 
 excluded_files = {
@@ -37,7 +57,14 @@ excluded_files = {
 excluded_dirs = {
     ".git",
     "venv",
+    ".venv",
     "__pycache__",
+    "node_modules",
+    ".pytest_cache",
+    ".ipynb_checkpoints",
+    ".next",
+    "dist",
+    "build",
     "backup_before_notebook_run_20261206_233049",
 }
 
