@@ -1,0 +1,236 @@
+NOTEBOOK: 01_exploration.ipynb
+
+
+============================================================
+CELL 0 - MARKDOWN
+============================================================
+# SmartMove – Exploration des données
+
+Cette analyse exploratoire porte sur le jeu de données UCI Human Activity Recognition (UCI HAR).
+
+L'objectif est d'examiner les données d'entraînement avant la modélisation : répartition des activités, distributions des variables, corrélations et réduction de dimension par ACP.
+
+Le jeu de test officiel n'est pas utilisé dans cette exploration.
+
+============================================================
+CELL 1 - CODE
+============================================================
+import sys
+from pathlib import Path
+
+ROOT = Path.cwd()
+if not (ROOT / "src").is_dir():
+    ROOT = ROOT.parent
+sys.path.insert(0, str(ROOT))
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.decomposition import PCA
+from sklearn.preprocessing import StandardScaler
+
+from src.data_loader import load_split
+from src.config import FIG_DIR, ACTIVITY_LABELS, SEED
+Xtr, ytr, gtr = load_split("train")
+lab = ytr.map(ACTIVITY_LABELS)
+============================================================
+CELL 2 - MARKDOWN
+============================================================
+## 1. Répartition des activités
+
+Cette visualisation présente le nombre d'observations pour chacune des six activités dans le jeu d'entraînement.
+
+Elle permet de vérifier la représentation des classes et d'identifier un éventuel déséquilibre susceptible d'influencer l'évaluation des modèles.
+
+============================================================
+CELL 3 - CODE
+============================================================
+plt.figure(figsize=(8, 4))
+sns.countplot(y=lab, order=lab.value_counts().index)
+plt.title("Class distribution (train)")
+plt.tight_layout()
+plt.savefig(FIG_DIR / "class_dist.png", dpi=200)
+plt.show()
+OUTPUT:
+<Figure size 800x400 with 1 Axes>
+============================================================
+CELL 4 - MARKDOWN
+============================================================
+## 2. Distribution de caractéristiques sélectionnées
+
+Les distributions de trois variables représentatives sont comparées selon l'activité réalisée.
+
+Cette comparaison permet d'observer les différences de comportement des signaux inertiels selon les activités. Le chevauchement des distributions montre également les limites d'une classification fondée sur une seule variable.
+
+============================================================
+CELL 5 - CODE
+============================================================
+for col in ["tBodyAcc-mean()-X", "tGravityAcc-mean()-X", "tBodyAcc-std()-X"]:
+    plt.figure(figsize=(8, 4))
+    sns.kdeplot(data=pd.DataFrame({col: Xtr[col], "activity": lab}),
+                x=col, hue="activity", common_norm=False)
+    plt.title(col)
+    plt.tight_layout()
+    fname = f"dist_{col}.png".replace("()", "")
+    plt.savefig(FIG_DIR / fname, dpi=200)
+    plt.show()
+OUTPUT:
+<Figure size 800x400 with 1 Axes>
+OUTPUT:
+<Figure size 800x400 with 1 Axes>
+OUTPUT:
+<Figure size 800x400 with 1 Axes>
+============================================================
+CELL 6 - MARKDOWN
+============================================================
+## 3. Analyse des corrélations
+
+Une sous-sélection de caractéristiques liées à l'accélération corporelle, à la vitesse angulaire et à la gravité est utilisée pour construire une matrice de corrélation lisible.
+
+La corrélation mesure la relation linéaire entre deux variables. Des valeurs absolues proches de 1 indiquent une forte corrélation, tandis que des valeurs proches de 0 indiquent une faible relation linéaire.
+
+============================================================
+CELL 7 - CODE
+============================================================
+# Subset = core signals only (15 cols), readable on a heatmap
+subset = [c for c in Xtr.columns if c.startswith(
+    ("tBodyAcc-mean()", "tBodyAcc-std()",
+     "tBodyGyro-mean()", "tBodyGyro-std()",
+     "tGravityAcc-mean()"))]
+
+plt.figure(figsize=(9, 8))
+sns.heatmap(Xtr[subset].corr(), cmap="coolwarm", center=0, square=True)
+plt.tight_layout()
+plt.savefig(FIG_DIR / "corr_subset.png", dpi=200)
+plt.show()
+
+
+OUTPUT:
+<Figure size 900x800 with 2 Axes>
+============================================================
+CELL 8 - MARKDOWN
+============================================================
+### Détection des fortes corrélations
+
+Le nombre de paires de caractéristiques présentant une corrélation absolue supérieure à 0,90 et à 0,95 est calculé.
+
+Cette mesure complète la matrice précédente en examinant l'ensemble des caractéristiques, sans afficher une matrice de 561 × 561 difficile à interpréter.
+
+============================================================
+CELL 9 - CODE
+============================================================
+corr = Xtr.corr().abs()
+upper = corr.where(np.triu(np.ones(corr.shape, dtype=bool), k=1))  # upper triangle only
+print("pairs with |r| > 0.95:", int((upper > 0.95).sum().sum()))
+print("pairs with |r| > 0.90:", int((upper > 0.90).sum().sum()))
+
+OUTPUT:
+pairs with |r| > 0.95: 2281
+pairs with |r| > 0.90: 8206
+
+============================================================
+CELL 10 - MARKDOWN
+============================================================
+## 4. Analyse en composantes principales (ACP)
+
+Les caractéristiques du jeu d'entraînement sont standardisées avant l'application de l'ACP. Cette transformation place les variables sur des échelles comparables.
+
+La projection sur les deux premières composantes principales permet de visualiser la structure globale des observations. La variance expliquée cumulée permet d'étudier le nombre de composantes nécessaires pour représenter 95 % de la variance.
+
+Cette ACP est utilisée à des fins exploratoires. Elle ne remplace pas le prétraitement intégré aux pipelines de modélisation.
+
+============================================================
+CELL 11 - CODE
+============================================================
+Z = StandardScaler().fit_transform(Xtr)   # fit on train only
+pca = PCA(n_components=50, random_state=SEED).fit(Z)
+P2 = pca.transform(Z)[:, :2]
+
+plt.figure(figsize=(8, 6))
+sns.scatterplot(x=P2[:, 0], y=P2[:, 1], hue=lab, s=8, linewidth=0)
+plt.xlabel(f"PC1 ({pca.explained_variance_ratio_[0]:.1%})")
+plt.ylabel(f"PC2 ({pca.explained_variance_ratio_[1]:.1%})")
+plt.tight_layout()
+plt.savefig(FIG_DIR / "pca_2d.png", dpi=200)
+plt.show()
+
+plt.figure(figsize=(7, 4))
+plt.plot(np.cumsum(pca.explained_variance_ratio_))
+plt.axhline(0.95, ls="--")
+plt.xlabel("components")
+plt.ylabel("cumulative variance")
+plt.tight_layout()
+plt.savefig(FIG_DIR / "pca_var.png", dpi=200)
+plt.show()
+
+# --- variance summary (report numbers) ---
+print(f"PC1: {pca.explained_variance_ratio_[0]:.1%}")
+print(f"PC2: {pca.explained_variance_ratio_[1]:.1%}")
+print(f"PC1+PC2: {pca.explained_variance_ratio_[:2].sum():.1%}")
+pca95 = PCA(n_components=0.95, random_state=SEED).fit(Z)
+print("components needed for 95%:", pca95.n_components_)
+OUTPUT:
+<Figure size 800x600 with 1 Axes>
+OUTPUT:
+<Figure size 700x400 with 1 Axes>
+OUTPUT:
+PC1: 50.8%
+PC2: 6.6%
+PC1+PC2: 57.4%
+components needed for 95%: 102
+
+============================================================
+CELL 12 - MARKDOWN
+============================================================
+## 5. Première évaluation par validation croisée
+
+Une régression logistique est évaluée à l'aide de la validation croisée GroupKFold, en utilisant les identifiants des sujets comme groupes.
+
+Cette stratégie évite qu'un même sujet soit présent simultanément dans les parties d'entraînement et de validation d'un pli. Le score F1 macro donne le même poids à chacune des six classes.
+
+============================================================
+CELL 13 - CODE
+============================================================
+from src.models import get_models, cv_score
+from src.data_loader import load_split
+
+Xtr, ytr, gtr = load_split("train")
+m = get_models()["logistic_regression"]
+mean, std = cv_score(m, Xtr, ytr, gtr)
+print(f"LogReg GroupKFold macro F1: {mean:.4f} ± {std:.4f}")
+OUTPUT:
+LogReg GroupKFold macro F1: 0.9329 ± 0.0424
+
+============================================================
+CELL 14 - MARKDOWN
+============================================================
+## 6. Comparaison initiale des modèles
+
+Les modèles disponibles dans le projet sont évalués avec la même stratégie de validation croisée groupée.
+
+Les résultats sont classés selon le F1 macro moyen. L'écart-type permet d'observer la variabilité des scores entre les plis.
+
+Cette comparaison constitue une première évaluation sur les données d'entraînement. La sélection finale des hyperparamètres et l'évaluation sur le jeu de test officiel sont réalisées dans l'analyse complète.
+
+============================================================
+CELL 15 - CODE
+============================================================
+import time
+import pandas as pd
+from src.models import get_models, cv_score
+
+rows = []
+for name, model in get_models().items():
+    t0 = time.time()
+    mean, std = cv_score(model, Xtr, ytr, gtr)
+    rows.append({
+        "model": name,
+        "f1_macro": round(mean, 4),
+        "std": round(std, 4),
+        "fit_time_s": round(time.time() - t0, 1),
+    })
+    print(f"{name:12s}  F1={mean:.4f} ± {std:.4f}   ({time.time()-t0:.0f}s)", flush=True)
+
+results_df = pd.DataFrame(rows).sort_values("f1_macro", ascending=False)
+results_df

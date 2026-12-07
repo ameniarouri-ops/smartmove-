@@ -1,0 +1,538 @@
+﻿NOTEBOOK: 01_exploration.ipynb
+
+
+============================================================
+CELL 0 - MARKDOWN
+============================================================
+# SmartMove – Exploration des données
+
+Cette analyse exploratoire porte sur le jeu de données UCI Human Activity Recognition (UCI HAR).
+
+L'objectif est d'examiner les données d'entraînement avant la modélisation : répartition des activités, distributions des variables, corrélations et réduction de dimension par ACP.
+
+Le jeu de test officiel n'est pas utilisé dans cette exploration.
+
+============================================================
+CELL 1 - CODE
+============================================================
+import sys
+from pathlib import Path
+
+ROOT = Path.cwd()
+if not (ROOT / "src").is_dir():
+    ROOT = ROOT.parent
+sys.path.insert(0, str(ROOT))
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.decomposition import PCA
+from sklearn.preprocessing import StandardScaler
+
+from src.data_loader import load_split
+from src.config import FIG_DIR, ACTIVITY_LABELS, SEED
+Xtr, ytr, gtr = load_split("train")
+lab = ytr.map(ACTIVITY_LABELS)
+============================================================
+CELL 2 - MARKDOWN
+============================================================
+## 1. Répartition des activités
+
+Cette visualisation présente le nombre d'observations pour chacune des six activités dans le jeu d'entraînement.
+
+Elle permet de vérifier la représentation des classes et d'identifier un éventuel déséquilibre susceptible d'influencer l'évaluation des modèles.
+
+============================================================
+CELL 3 - CODE
+============================================================
+plt.figure(figsize=(8, 4))
+sns.countplot(y=lab, order=lab.value_counts().index)
+plt.title("Class distribution (train)")
+plt.tight_layout()
+plt.savefig(FIG_DIR / "class_dist.png", dpi=200)
+plt.show()
+OUTPUT:
+<Figure size 800x400 with 1 Axes>
+============================================================
+CELL 4 - MARKDOWN
+============================================================
+## 2. Distribution de caractéristiques sélectionnées
+
+Les distributions de trois variables représentatives sont comparées selon l'activité réalisée.
+
+Cette comparaison permet d'observer les différences de comportement des signaux inertiels selon les activités. Le chevauchement des distributions montre également les limites d'une classification fondée sur une seule variable.
+
+============================================================
+CELL 5 - CODE
+============================================================
+for col in ["tBodyAcc-mean()-X", "tGravityAcc-mean()-X", "tBodyAcc-std()-X"]:
+    plt.figure(figsize=(8, 4))
+    sns.kdeplot(data=pd.DataFrame({col: Xtr[col], "activity": lab}),
+                x=col, hue="activity", common_norm=False)
+    plt.title(col)
+    plt.tight_layout()
+    fname = f"dist_{col}.png".replace("()", "")
+    plt.savefig(FIG_DIR / fname, dpi=200)
+    plt.show()
+OUTPUT:
+<Figure size 800x400 with 1 Axes>
+OUTPUT:
+<Figure size 800x400 with 1 Axes>
+OUTPUT:
+<Figure size 800x400 with 1 Axes>
+============================================================
+CELL 6 - MARKDOWN
+============================================================
+## 3. Analyse des corrélations
+
+Une sous-sélection de caractéristiques liées à l'accélération corporelle, à la vitesse angulaire et à la gravité est utilisée pour construire une matrice de corrélation lisible.
+
+La corrélation mesure la relation linéaire entre deux variables. Des valeurs absolues proches de 1 indiquent une forte corrélation, tandis que des valeurs proches de 0 indiquent une faible relation linéaire.
+
+============================================================
+CELL 7 - CODE
+============================================================
+# Subset = core signals only (15 cols), readable on a heatmap
+subset = [c for c in Xtr.columns if c.startswith(
+    ("tBodyAcc-mean()", "tBodyAcc-std()",
+     "tBodyGyro-mean()", "tBodyGyro-std()",
+     "tGravityAcc-mean()"))]
+
+plt.figure(figsize=(9, 8))
+sns.heatmap(Xtr[subset].corr(), cmap="coolwarm", center=0, square=True)
+plt.tight_layout()
+plt.savefig(FIG_DIR / "corr_subset.png", dpi=200)
+plt.show()
+
+
+OUTPUT:
+<Figure size 900x800 with 2 Axes>
+============================================================
+CELL 8 - MARKDOWN
+============================================================
+### Détection des fortes corrélations
+
+Le nombre de paires de caractéristiques présentant une corrélation absolue supérieure à 0,90 et à 0,95 est calculé.
+
+Cette mesure complète la matrice précédente en examinant l'ensemble des caractéristiques, sans afficher une matrice de 561 × 561 difficile à interpréter.
+
+============================================================
+CELL 9 - CODE
+============================================================
+corr = Xtr.corr().abs()
+upper = corr.where(np.triu(np.ones(corr.shape, dtype=bool), k=1))  # upper triangle only
+print("pairs with |r| > 0.95:", int((upper > 0.95).sum().sum()))
+print("pairs with |r| > 0.90:", int((upper > 0.90).sum().sum()))
+
+OUTPUT:
+pairs with |r| > 0.95: 2281
+pairs with |r| > 0.90: 8206
+
+============================================================
+CELL 10 - MARKDOWN
+============================================================
+## 4. Analyse en composantes principales (ACP)
+
+Les caractéristiques du jeu d'entraînement sont standardisées avant l'application de l'ACP. Cette transformation place les variables sur des échelles comparables.
+
+La projection sur les deux premières composantes principales permet de visualiser la structure globale des observations. La variance expliquée cumulée permet d'étudier le nombre de composantes nécessaires pour représenter 95 % de la variance.
+
+Cette ACP est utilisée à des fins exploratoires. Elle ne remplace pas le prétraitement intégré aux pipelines de modélisation.
+
+============================================================
+CELL 11 - CODE
+============================================================
+Z = StandardScaler().fit_transform(Xtr)   # fit on train only
+pca = PCA(n_components=50, random_state=SEED).fit(Z)
+P2 = pca.transform(Z)[:, :2]
+
+plt.figure(figsize=(8, 6))
+sns.scatterplot(x=P2[:, 0], y=P2[:, 1], hue=lab, s=8, linewidth=0)
+plt.xlabel(f"PC1 ({pca.explained_variance_ratio_[0]:.1%})")
+plt.ylabel(f"PC2 ({pca.explained_variance_ratio_[1]:.1%})")
+plt.tight_layout()
+plt.savefig(FIG_DIR / "pca_2d.png", dpi=200)
+plt.show()
+
+plt.figure(figsize=(7, 4))
+plt.plot(np.cumsum(pca.explained_variance_ratio_))
+plt.axhline(0.95, ls="--")
+plt.xlabel("components")
+plt.ylabel("cumulative variance")
+plt.tight_layout()
+plt.savefig(FIG_DIR / "pca_var.png", dpi=200)
+plt.show()
+
+# --- variance summary (report numbers) ---
+print(f"PC1: {pca.explained_variance_ratio_[0]:.1%}")
+print(f"PC2: {pca.explained_variance_ratio_[1]:.1%}")
+print(f"PC1+PC2: {pca.explained_variance_ratio_[:2].sum():.1%}")
+pca95 = PCA(n_components=0.95, random_state=SEED).fit(Z)
+print("components needed for 95%:", pca95.n_components_)
+OUTPUT:
+<Figure size 800x600 with 1 Axes>
+OUTPUT:
+<Figure size 700x400 with 1 Axes>
+OUTPUT:
+PC1: 50.8%
+PC2: 6.6%
+PC1+PC2: 57.4%
+components needed for 95%: 102
+
+============================================================
+CELL 12 - MARKDOWN
+============================================================
+## 5. Première évaluation par validation croisée
+
+Une régression logistique est évaluée à l'aide de la validation croisée GroupKFold, en utilisant les identifiants des sujets comme groupes.
+
+Cette stratégie évite qu'un même sujet soit présent simultanément dans les parties d'entraînement et de validation d'un pli. Le score F1 macro donne le même poids à chacune des six classes.
+
+============================================================
+CELL 13 - CODE
+============================================================
+from src.models import get_models, cv_score
+from src.data_loader import load_split
+
+Xtr, ytr, gtr = load_split("train")
+m = get_models()["logistic_regression"]
+mean, std = cv_score(m, Xtr, ytr, gtr)
+print(f"LogReg GroupKFold macro F1: {mean:.4f} ± {std:.4f}")
+OUTPUT:
+LogReg GroupKFold macro F1: 0.9329 ± 0.0424
+
+============================================================
+CELL 14 - MARKDOWN
+============================================================
+## 6. Comparaison initiale des modèles
+
+Les modèles disponibles dans le projet sont évalués avec la même stratégie de validation croisée groupée.
+
+Les résultats sont classés selon le F1 macro moyen. L'écart-type permet d'observer la variabilité des scores entre les plis.
+
+Cette comparaison constitue une première évaluation sur les données d'entraînement. La sélection finale des hyperparamètres et l'évaluation sur le jeu de test officiel sont réalisées dans l'analyse complète.
+
+============================================================
+CELL 15 - CODE
+============================================================
+import time
+import pandas as pd
+from src.models import get_models, cv_score
+
+rows = []
+for name, model in get_models().items():
+    t0 = time.time()
+    mean, std = cv_score(model, Xtr, ytr, gtr)
+    rows.append({
+        "model": name,
+        "f1_macro": round(mean, 4),
+        "std": round(std, 4),
+        "fit_time_s": round(time.time() - t0, 1),
+    })
+    print(f"{name:12s}  F1={mean:.4f} ± {std:.4f}   ({time.time()-t0:.0f}s)", flush=True)
+
+results_df = pd.DataFrame(rows).sort_values("f1_macro", ascending=False)
+results_df
+NOTEBOOK: notebooks\02_complete_analysis.ipynb
+
+
+============================================================
+CELL 0 - MARKDOWN
+============================================================
+# SmartMove: complete analysis
+
+This notebook uses the included UCI HAR dataset. It explores only the official training split, tunes the candidate pipelines with subject-grouped cross-validation, and evaluates the official test split once at the end. Run from the project root or use the path setup below.
+============================================================
+CELL 1 - CODE
+============================================================
+from pathlib import Path
+import sys
+
+ROOT = Path.cwd()
+if not (ROOT / "src").is_dir():
+    ROOT = ROOT.parent
+sys.path.insert(0, str(ROOT))
+
+import matplotlib.pyplot as plt
+import pandas as pd
+import seaborn as sns
+from IPython.display import display
+from sklearn.decomposition import PCA
+from sklearn.preprocessing import StandardScaler
+
+from src.config import ACTIVITY_LABELS, SEED
+from src.data_loader import load_split
+
+X_train, y_train, subjects = load_split("train")
+activities = y_train.map(ACTIVITY_LABELS)
+print("Training shape:", X_train.shape)
+print("Missing feature values:", int(X_train.isna().sum().sum()))
+print("Training subjects:", subjects.nunique())
+display(activities.value_counts().rename_axis("activity").to_frame("windows"))
+OUTPUT:
+Training shape: (7352, 561)
+Missing feature values: 0
+Training subjects: 21
+
+OUTPUT:
+                    windows
+activity                   
+LAYING                 1407
+STANDING               1374
+SITTING                1286
+WALKING                1226
+WALKING_UPSTAIRS       1073
+WALKING_DOWNSTAIRS      986
+============================================================
+CELL 2 - CODE
+============================================================
+for feature in ["tBodyAcc-mean()-X", "tGravityAcc-mean()-X", "tBodyAcc-std()-X"]:
+    plt.figure(figsize=(8, 4))
+    sns.kdeplot(data=pd.DataFrame({feature: X_train[feature], "activity": activities}),
+                x=feature, hue="activity", common_norm=False)
+    plt.title(f"Training distribution: {feature}")
+    plt.tight_layout()
+    plt.show()
+
+# These 15 signal means and standard deviations form a readable correlation subset.
+corr_features = [name for name in X_train.columns if name.startswith((
+    "tBodyAcc-mean()", "tBodyAcc-std()", "tBodyGyro-mean()",
+    "tBodyGyro-std()", "tGravityAcc-mean()"
+))]
+print("Correlation subset columns:", len(corr_features))
+plt.figure(figsize=(10, 8))
+sns.heatmap(X_train[corr_features].corr(), cmap="coolwarm", center=0, square=True)
+plt.title("Correlation of selected sensor signal means and standard deviations")
+plt.tight_layout()
+plt.show()
+OUTPUT:
+<Figure size 800x400 with 1 Axes>
+OUTPUT:
+<Figure size 800x400 with 1 Axes>
+OUTPUT:
+<Figure size 800x400 with 1 Axes>
+OUTPUT:
+Correlation subset columns: 15
+
+OUTPUT:
+<Figure size 1000x800 with 2 Axes>
+============================================================
+CELL 3 - CODE
+============================================================
+# Scaling and PCA are fit on training data only; the two components visualize the data.
+scaled_train = StandardScaler().fit_transform(X_train)
+pca_2d = PCA(n_components=2, random_state=SEED)
+projection = pca_2d.fit_transform(scaled_train)
+print("PC1 variance:", f"{pca_2d.explained_variance_ratio_[0]:.1%}")
+print("PC2 variance:", f"{pca_2d.explained_variance_ratio_[1]:.1%}")
+print("Combined variance:", f"{pca_2d.explained_variance_ratio_.sum():.1%}")
+plt.figure(figsize=(8, 6))
+sns.scatterplot(x=projection[:, 0], y=projection[:, 1], hue=activities, s=8, linewidth=0)
+plt.xlabel("Principal component 1")
+plt.ylabel("Principal component 2")
+plt.title("Training observations projected onto two principal components")
+plt.tight_layout()
+plt.show()
+OUTPUT:
+PC1 variance: 50.8%
+PC2 variance: 6.6%
+Combined variance: 57.4%
+
+OUTPUT:
+<Figure size 800x600 with 1 Axes>
+============================================================
+CELL 4 - MARKDOWN
+============================================================
+## Grouped model selection, interpretation, and final test
+
+`run_experiment` compares KNN, logistic regression, random forest, and both SVM kernels. The feature selector is part of each fold's pipeline in the feature-count study. Permutation importance uses a held-out subject fold from the training split. Only after these steps does the function load the official test split and report the requested metrics and confusion matrices.
+============================================================
+CELL 5 - CODE
+============================================================
+from src.train import run_experiment
+
+results = run_experiment()
+print("Selected using grouped training CV:", results["best_model"])
+display(results["test_results"])
+display(results["feature_results"])
+display(results["importance_results"].head(10))
+OUTPUT:
+knn: grouped CV F1=0.8712; fit=0.14s; params={'clf__n_neighbors': 11, 'clf__weights': 'distance'}
+
+OUTPUT:
+logistic_regression: grouped CV F1=0.9339; fit=1.90s; params={'clf__C': 0.1}
+
+OUTPUT:
+random_forest: grouped CV F1=0.9162; fit=1.79s; params={'clf__max_depth': 20, 'clf__n_estimators': 50}
+
+OUTPUT:
+svm_linear: grouped CV F1=0.9379; fit=3.90s; params={'clf__C': 0.1}
+
+OUTPUT:
+svm_rbf: grouped CV F1=0.9228; fit=3.59s; params={'clf__C': 10, 'clf__gamma': 'scale'}
+
+OUTPUT:
+
+Feature-selection study:
+     model  features  f1_macro  cv_fit_time_s  inference_ms_per_sample
+svm_linear       561  0.937921      17.700052                 0.017334
+svm_linear       100  0.912566       2.955449                 0.012476
+svm_linear        50  0.869012       1.991937                 0.011724
+svm_linear        20  0.843859       1.371382                 0.012418
+
+Top permutation-importance features:
+                    feature  importance_mean  importance_std
+  tBodyGyroJerk-entropy()-X         0.144365        0.008678
+      fBodyGyro-entropy()-X         0.037249        0.001525
+     tGravityAcc-energy()-Y         0.023207        0.001575
+         tBodyGyroMag-iqr()         0.019172        0.002535
+  tBodyGyroJerk-entropy()-Y         0.018451        0.004961
+tBodyGyroJerk-arCoeff()-Z,1         0.012706        0.002864
+     tBodyAcc-arCoeff()-Y,4         0.011616        0.002074
+   tBodyAccJerk-entropy()-Z         0.011350        0.002510
+       tGravityAcc-mean()-Y         0.010704        0.002957
+          tGravityAcc-sma()         0.010190        0.000870
+
+OUTPUT:
+
+Official test-set results:
+              model  accuracy  precision_macro  recall_macro  f1_macro  training_time_s  inference_time_s
+                knn    0.8877           0.8981        0.8824    0.8847           0.1388            0.5383
+logistic_regression    0.9498           0.9531        0.9488    0.9500           1.9002            0.0427
+      random_forest    0.9206           0.9225        0.9179    0.9193           1.7947            0.0808
+         svm_linear    0.9576           0.9621        0.9580    0.9590           3.8980            0.0348
+            svm_rbf    0.9549           0.9559        0.9531    0.9540           3.5888            2.3690
+
+Misclassified examples for svm_linear:
+ row   actual predicted
+  42  SITTING  STANDING
+  43  SITTING  STANDING
+  50  SITTING  STANDING
+ 182  SITTING  STANDING
+ 313 STANDING   SITTING
+ 466 STANDING   SITTING
+ 483 STANDING   SITTING
+ 490 STANDING   SITTING
+ 508  SITTING  STANDING
+ 511  SITTING  STANDING
+Selected using grouped training CV: svm_linear
+
+OUTPUT:
+                 model  accuracy  precision_macro  recall_macro  f1_macro  \
+0                  knn  0.887682         0.898135      0.882433  0.884689   
+1  logistic_regression  0.949779         0.953065      0.948824  0.950026   
+2        random_forest  0.920597         0.922470      0.917894  0.919312   
+3           svm_linear  0.957584         0.962089      0.957981  0.959006   
+4              svm_rbf  0.954869         0.955883      0.953090  0.953953   
+
+   training_time_s  inference_time_s  
+0         0.138803          0.538319  
+1         1.900237          0.042749  
+2         1.794650          0.080777  
+3         3.898032          0.034819  
+4         3.588798          2.369012  
+OUTPUT:
+        model  features  f1_macro  cv_fit_time_s  inference_ms_per_sample
+0  svm_linear       561  0.937921      17.700052                 0.017334
+1  svm_linear       100  0.912566       2.955449                 0.012476
+2  svm_linear        50  0.869012       1.991937                 0.011724
+3  svm_linear        20  0.843859       1.371382                 0.012418
+OUTPUT:
+                         feature  importance_mean  importance_std
+182    tBodyGyroJerk-entropy()-X         0.144365        0.008678
+445        fBodyGyro-entropy()-X         0.037249        0.001525
+57        tGravityAcc-energy()-Y         0.023207        0.001575
+246           tBodyGyroMag-iqr()         0.019172        0.002535
+183    tBodyGyroJerk-entropy()-Y         0.018451        0.004961
+193  tBodyGyroJerk-arCoeff()-Z,1         0.012706        0.002864
+32        tBodyAcc-arCoeff()-Y,4         0.011616        0.002074
+104     tBodyAccJerk-entropy()-Z         0.011350        0.002510
+41          tGravityAcc-mean()-Y         0.010704        0.002957
+55             tGravityAcc-sma()         0.010190        0.000870
+============================================================
+CELL 6 - MARKDOWN
+============================================================
+## Measured results from a completed run
+
+These values were produced by the completed end-to-end training and evaluation run. Training time is the final fit on all 7,352 training rows; inference time is one prediction call on the 2,947 official test rows.
+
+| Model | Accuracy | Macro precision | Macro recall | Macro F1 | Training seconds | Inference seconds |
+|---|---:|---:|---:|---:|---:|---:|
+| KNN | 0.8877 | 0.8981 | 0.8824 | 0.8847 | 0.1388 | 0.5383 |
+| Logistic regression | 0.9498 | 0.9531 | 0.9488 | 0.9500 | 1.9002 | 0.0427 |
+| Random forest | 0.9206 | 0.9225 | 0.9179 | 0.9193 | 1.7947 | 0.0808 |
+| Linear SVM | 0.9576 | 0.9621 | 0.9580 | 0.9590 | 3.8980 | 0.0348 |
+| RBF SVM | 0.9549 | 0.9559 | 0.9531 | 0.9540 | 3.5888 | 2.3690 |
+
+The best training-CV model was the linear SVM (grouped-CV macro F1 0.9379). Its feature-count study was:
+
+| Features | Macro F1 | Total CV fit seconds | Mean inference ms/sample |
+|---:|---:|---:|---:|
+| 561 | 0.9379 | 17.7001 | 0.0173 |
+| 100 | 0.9126 | 2.9554 | 0.0125 |
+| 50 | 0.8690 | 1.9919 | 0.0117 |
+| 20 | 0.8439 | 1.3714 | 0.0124 |
+
+The three highest permutation-importance features were `tBodyGyroJerk-entropy()-X` (0.1444), `fBodyGyro-entropy()-X` (0.0372), and `tGravityAcc-energy()-Y` (0.0232). Five linear-SVM test mistakes (test row indices are zero-based) were: row 42, SITTING → STANDING; row 43, SITTING → STANDING; row 50, SITTING → STANDING; row 182, SITTING → STANDING; row 313, STANDING → SITTING. All ten are saved in `results/misclassified_examples.csv`.
+
+## Notes for the defense
+
+- The official split is preserved; subjects do not overlap between its training and test partitions.
+- Scaling is inside every scikit-learn pipeline, so each cross-validation fold learns scaling values from its training subjects only.
+- Hyperparameters are selected using `GridSearchCV` with `GroupKFold` cross-validation and macro F1 as the scoring metric. The search spaces are:
+  - KNN: `n_neighbors = [5, 11]`, `weights = ["uniform", "distance"]`.
+  - Logistic Regression: `C = [0.1, 1, 10]`.
+  - Random Forest: `n_estimators = [50]`, `max_depth = [None, 20]`.
+  - Linear SVM: `C = [0.1, 1]`.
+  - RBF SVM: `C = [1, 10]`, `gamma = ["scale"]`.
+- The final model is selected using the highest grouped cross-validation macro F1-score and then evaluated on the official test set. The test data is not used for model selection or hyperparameter tuning.
+- The feature-selection table reports grouped-CV macro F1, total fit time across its five folds, and mean prediction milliseconds per held-out sample.
+- The feature-count comparison uses the model selected by training CV, so it is descriptive rather than an independent estimate of generalization.
+- Permutation importance is a training-fold interpretation, not a causal explanation. Misclassified examples are saved from the final test predictions.
+- Exact measured metrics, top features, and example errors appear in the cell output and in the `results/` folder after the run.
+============================================================
+CELL 7 - MARKDOWN
+============================================================
+
+## Effect of standardization on KNN
+
+### Experimental protocol
+
+The effect of standardization was evaluated using the official training
+set only (7,352 samples and 561 features). Two KNN pipelines were compared:
+
+- **Standardized:** StandardScaler followed by KNeighborsClassifier.
+- **Unscaled:** KNeighborsClassifier without feature scaling.
+
+Both configurations used the same hyperparameter grid
+(`n_neighbors = [5, 11]`, `weights = [uniform, distance]`),
+five-fold GroupKFold cross-validation grouped by subject, and
+macro-averaged F1 as the selection metric. Scaling was applied inside
+the pipeline to avoid data leakage. The official test set was not used.
+
+### Results
+
+| Configuration | Best CV macro-F1 | Standard deviation | Best parameters |
+|---|---:|---:|---|
+| Standardized | 0.8712 | 0.0263 | k=11, distance |
+| Unscaled | **0.8902** | 0.0349 | k=11, distance |
+
+The unscaled configuration achieved a macro-F1 score approximately
+0.0190 higher than the standardized configuration.
+
+### Interpretation
+
+The training features are bounded between -1 and 1, but their standard
+deviations vary from approximately 0.0408 to 0.7517. StandardScaler
+therefore changes the relative contribution of features in the
+distance calculation.
+
+In this experiment, additional standardization did not improve KNN
+performance. The unscaled configuration achieved the higher grouped
+cross-validation macro-F1. This result is specific to the dataset and
+experimental protocol; it does not imply that standardization is
+unnecessary for KNN in general.
+
+The comparison was performed exclusively on the training data.
+The official test set remains reserved for final evaluation.
