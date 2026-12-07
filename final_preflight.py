@@ -85,6 +85,26 @@ else:
             "src/evaluate.py",
             "src/models.py",
             "notebooks/02_complete_analysis.ipynb",
+            "models/best_model.joblib",
+            "models/best_model.json",
+            "results/cv_search.csv",
+            "results/test_metrics.csv",
+            "results/feature_selection.csv",
+            "results/permutation_importance.csv",
+            "results/knn_scaling_comparison.csv",
+            "results/confusion_knn.csv",
+            "results/confusion_logistic_regression.csv",
+            "results/confusion_random_forest.csv",
+            "results/confusion_svm_linear.csv",
+            "results/confusion_svm_rbf.csv",
+            "data/UCI HAR Dataset/activity_labels.txt",
+            "data/UCI HAR Dataset/features.txt",
+            "data/UCI HAR Dataset/train/X_train.txt",
+            "data/UCI HAR Dataset/train/y_train.txt",
+            "data/UCI HAR Dataset/train/subject_train.txt",
+            "data/UCI HAR Dataset/test/X_test.txt",
+            "data/UCI HAR Dataset/test/y_test.txt",
+            "data/UCI HAR Dataset/test/subject_test.txt",
         ]
 
         for name in required:
@@ -106,6 +126,7 @@ else:
             or name.endswith("project_structure.tx")
             or name.endswith("02_complete_analysis_executed.ipynb")
             or "backup_before_notebook_run_" in name
+            or name.startswith((".venv/", "node_modules/"))
             or name.endswith("verify_notebook.py")
             or name.endswith("final_preflight.py")
         ]
