@@ -6,8 +6,8 @@ files and keeps participants together during grouped cross-validation.
 
 ## Dataset
 
-The dataset must be downloaded separately and extracted into
-`data/UCI HAR Dataset/`. It is not included in this repository.
+The UCI HAR Dataset is included in this submission under
+data/UCI HAR Dataset/. No separate download is required.
 Keep the following folder structure:
 
 ```text

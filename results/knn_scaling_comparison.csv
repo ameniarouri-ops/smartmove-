@@ -1,3 +1,3 @@
 scaling,cv_f1_macro,cv_f1_macro_std,search_time_s,best_params
-standardized,0.8711504977389479,0.02625758552980836,12.067152100004023,"{""clf__n_neighbors"": 11, ""clf__weights"": ""distance""}"
-unscaled,0.8901775508497559,0.03486988006856915,6.2729800999950385,"{""clf__n_neighbors"": 11, ""clf__weights"": ""distance""}"
+standardized,0.8711504977389479,0.02625758552980836,9.024319999996806,"{""clf__n_neighbors"": 11, ""clf__weights"": ""distance""}"
+unscaled,0.8901775508497559,0.03486988006856915,7.610560000000987,"{""clf__n_neighbors"": 11, ""clf__weights"": ""distance""}"
