@@ -77,15 +77,20 @@ analysis.
 
 ## Run the Streamlit app
 
-Train the models first, then run:
+The selected trained pipeline is already stored at
+`models/best_model.joblib`, so the app does not require a new training run.
+After extracting the submission archive and confirming the dataset is present,
+run:
 
 ```powershell
 python -m streamlit run app/streamlit_app.py
 ```
 
-The app loads the saved best pipeline, predicts a built-in observation from
-the training data, or accepts a CSV whose 561 feature names and order match
-`features.txt`. Uploaded values must be numeric and contain no missing values.
+To reproduce model selection and regenerate the experimental results, run
+`python -m src.train` separately. The app predicts a built-in observation
+from the training data or accepts a CSV whose 561 feature names and order
+match `features.txt`. Uploaded values must be numeric, finite, and contain no
+missing values.
 
 ## Models and methodology
 
