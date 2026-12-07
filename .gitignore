@@ -5,7 +5,7 @@ __pycache__/
 .pytest_cache/
 .streamlit/secrets.toml
 
-# Dataset (download separately)
+# Raw UCI HAR files are excluded from Git; package them in the submission ZIP.
 data/UCI HAR Dataset/
 
 # Keep only the selected model
