@@ -37,7 +37,14 @@ excluded_files = {
 excluded_dirs = {
     ".git",
     "venv",
+    ".venv",
+    "data",
+    "node_modules",
     "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".streamlit",
     "backup_before_notebook_run_20261206_233049",
 }
 
@@ -57,7 +64,9 @@ for current, dirs, filenames in os.walk(root):
         
         if filename in excluded_files:
             continue
-        if filename.endswith((".pyc", ".pyo", ".bak")):
+        if filename.startswith(".env") or filename in {"secrets.toml", "secrets.yaml"}:
+            continue
+        if filename.endswith((".pyc", ".pyo", ".bak", ".log")):
             continue
 
         files.append((path, relative.as_posix()))
