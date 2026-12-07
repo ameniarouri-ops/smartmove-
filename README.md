@@ -6,9 +6,12 @@ files and keeps participants together during grouped cross-validation.
 
 ## Dataset
 
-The UCI HAR Dataset is included in this submission under
-data/UCI HAR Dataset/. No separate download is required.
-Keep the following folder structure:
+The raw UCI HAR files are excluded from Git (see `.gitignore`) and are
+packaged in `SmartMove_Submission.zip` when the submission archive is built
+from a prepared project folder. Extract the archive into a working folder
+before running the notebook, training script, or Streamlit app. The expected
+location is `data/UCI HAR Dataset/`:
+
 
 ```text
 data/
