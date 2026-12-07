@@ -1,53 +1,25 @@
 # SmartMove FastAPI backend
 
-This API connects the SmartMove React frontend to the existing Python machine-learning project. It loads the saved `models/best_model.joblib` pipeline and reuses the project's `src.config` and `src.data_loader` modules. It does not retrain the model.
+This optional API connects the separate SmartMove React frontend to the Python Machine Learning project. It loads the saved `models/best_model.joblib` pipeline and reuses the project's `src.config` and `src.data_loader` modules. It does not retrain the model.
 
-## Repository layout
-
-The backend lives in this repository and runs from its root:
-
-```text
-smartmove-/
-  backend/
-    __init__.py
-    main.py
-  src/
-    config.py
-    data_loader.py
-  models/
-    best_model.joblib
-  data/
-    UCI HAR Dataset/
-      activity_labels.txt
-      features.txt
-      train/
-        X_train.txt
-        y_train.txt
-        subject_train.txt
-      test/
-        X_test.txt
-        y_test.txt
-        subject_test.txt
-```
+The FastAPI backend is an extension; the course-required application remains the Streamlit app in `app/streamlit_app.py`.
 
 ## Dataset setup
 
-The extracted `data/UCI HAR Dataset/` directory is excluded by `.gitignore` and is not committed to this Git repository. Provision the official UCI HAR dataset locally and extract it so that `features.txt`, `activity_labels.txt`, and the `train/` and `test/` files are inside `data/UCI HAR Dataset/`.
+The extracted `data/UCI HAR Dataset/` directory is excluded from Git. Download the official UCI HAR dataset and extract it so that `features.txt`, `activity_labels.txt`, and the `train/` and `test/` files are inside `data/UCI HAR Dataset/`.
 
-The API can start before the dataset is provisioned. `GET /api/health` reports `dataset_ready: false`, and dataset-dependent endpoints return HTTP 503 with a useful setup message until the files are available.
-
-The selected Joblib model is tracked in this repository. Use a compatible Python and scikit-learn environment.
+The API can start before the dataset is provisioned. `GET /api/health` reports `dataset_ready: false`, and dataset-dependent endpoints return HTTP 503 with a setup message until the files are available.
 
 ## Start the API on Windows
 
-From the SmartMove repository root, with the project virtual environment activated:
+From the SmartMove repository root, install the API dependencies and start the server:
 
 ```powershell
-python -m pip install -r requirements.txt
+python -m pip install -r backend/requirements.txt
 uvicorn backend.main:app --reload --port 8000
 ```
 
-Open http://localhost:8000/docs to inspect the API. In the React frontend, set the Backend URL to `http://localhost:8000`.
+Open `http://localhost:8000/docs` to inspect the API. The React frontend should use `http://localhost:8000` during local development.
 
 ## Endpoints
 
@@ -62,7 +34,7 @@ Open http://localhost:8000/docs to inspect the API. In the React frontend, set t
 | POST | `/api/classify` | Classify a sample or uploaded CSV |
 | POST | `/api/export` | Export prediction rows as CSV |
 
-The current saved model is `svm_linear` (LinearSVC / Linear SVM). LinearSVC does not implement `predict_proba`, so confidence is unavailable and returned as `null`. The frontend must not display a fabricated confidence percentage.
+The saved model is currently `svm_linear` (LinearSVC / Linear SVM). LinearSVC does not implement `predict_proba`, so confidence is unavailable; the API returns `null` rather than inventing a confidence percentage.
 
 ## Frontend configuration
 

@@ -1,17 +1,16 @@
-﻿# SmartMove: Human Activity Recognition
+# SmartMove: Human Activity Recognition
 
-This individual project classifies the six activities in the UCI Human Activity
-Recognition Using Smartphones dataset. It uses the official training and test
-files and keeps participants together during grouped cross-validation.
+An individual Machine Learning project that classifies the six activities in the UCI Human Activity Recognition Using Smartphones (UCI HAR) dataset.
+
+## Project scope
+
+The course-required application is the **Streamlit application** in `app/streamlit_app.py`. The FastAPI API and the separate React interface are optional web extensions; they do not replace the required Streamlit deliverable.
 
 ## Dataset
 
-The extracted UCI HAR dataset is not committed to this repository because
-`data/UCI HAR Dataset/` is excluded by `.gitignore`. Provision the official
-dataset separately and extract it under that path before running training,
-the Streamlit interface, or the FastAPI backend.
+The extracted UCI HAR dataset is not committed to this repository. Download the official dataset and extract it under `data/UCI HAR Dataset/` before running training or either application.
 
-Keep the following folder structure:
+Expected structure:
 
 ```text
 data/
@@ -28,14 +27,11 @@ data/
         └── subject_test.txt
 ```
 
-The loader uses the 561 engineered features in `X_train.txt` and `X_test.txt`.
-The loader uses the 561 engineered features in `X_train.txt` and
-`X_test.txt`. It does not automatically download the dataset.
+The project uses the 561 engineered features supplied by UCI HAR. It does not automatically download the dataset or process raw smartphone sensor streams.
 
-## Setup
+## Core environment
 
-From the project root, create and activate a virtual environment, then install
-the listed packages:
+From the repository root, create and activate a virtual environment, then install the academic-project dependencies:
 
 ```powershell
 py -m venv .venv
@@ -43,103 +39,74 @@ py -m venv .venv
 python -m pip install -r requirements.txt
 ```
 
-On Windows, if script activation is restricted, use the interpreter directly:
+If PowerShell blocks activation, use the environment's interpreter directly:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-## Run the analysis
+## Run the experiments
 
-Run the end-to-end training and evaluation from the project root:
+Run the training and evaluation workflow from the repository root:
 
 ```powershell
 python -m src.train
 ```
 
-The run performs five-fold `GroupKFold` tuning on the official training split,
-fits the selected settings on all training rows, studies feature selection,
-measures permutation importance on an internal training fold, and only then
-loads and evaluates the official test split. The test metrics, confusion
-matrices, importance, feature-selection results, and example mistakes are
-written under `results/` and `reports/figures/`; fitted pipelines are saved
-under `models/`.
+The workflow performs subject-grouped cross-validation on the official training split, fits the selected configurations on the complete training split, runs the feature-selection and permutation-importance studies, and then evaluates the fixed candidates on the official test split. Results are written under `results/`, figures under `reports/figures/`, and the selected pipeline under `models/`.
 
-Open the complete notebook in VS Code:
+The official test split must remain outside model and hyperparameter selection. Re-running the workflow reproduces the final evaluation; it must not be used to choose new configurations by looking at test scores.
+
+## Notebooks
+
+- `01_exploration.ipynb`: initial exploratory analysis.
+- `notebooks/02_complete_analysis.ipynb`: consolidated analysis, grouped model selection, interpretation, final evaluation, and the KNN scaling study.
+
+Open the complete notebook from the repository root:
 
 ```powershell
 code .\notebooks\02_complete_analysis.ipynb
 ```
 
-Select the project Python kernel and choose **Run All** for the commented
-exploration and results. The original
-[01_exploration.ipynb](01_exploration.ipynb) contains the initial exploratory
-analysis.
+Select the project's Python kernel and run the notebook after provisioning the dataset.
 
-## Run the Streamlit app
+## Run the required Streamlit application
 
-Train the models first, then run:
+Train the models first, then launch:
 
 ```powershell
 python -m streamlit run app/streamlit_app.py
 ```
 
-The app loads the saved best pipeline, predicts a built-in observation from
-the training data, or accepts a CSV whose 561 feature names and order match
-`features.txt`. Uploaded values must be numeric and contain no missing values.
+The application loads `models/best_model.joblib`, provides pre-recorded observations, and accepts CSV files whose 561 feature names and order match `features.txt`. Uploaded values must be numeric and contain no missing values.
 
+## Optional web API extension
 
-## Run the SmartMove web API
+The FastAPI API in `backend/` supports the separate React interface. It is an additional extension, not a requirement of the course specification.
 
-The React web interface is maintained in a separate Lovable-connected
-repository. This Python repository contains its FastAPI backend in
-`backend/`. The backend reuses the existing trained model and data loader; it
-does not retrain the model.
-
-Install the dependencies from the project root (the root requirements now
-include FastAPI, Uvicorn, and multipart upload support):
+Install its dependencies separately:
 
 ```powershell
-python -m pip install -r requirements.txt
-```
-
-Start the API from the project root:
-
-```powershell
+python -m pip install -r backend/requirements.txt
 uvicorn backend.main:app --reload --port 8000
 ```
 
-Open http://localhost:8000/docs to inspect the API. The health endpoint is
-available at `/api/health`; it reports whether the saved model and required
-dataset files are present. The API process can start before the dataset is
-provisioned, but dataset-dependent endpoints return HTTP 503 until the
-required UCI HAR files are available.
-
-For the React frontend, configure `VITE_SMARTMOVE_API_URL` to
-`http://localhost:8000` during local development. For deployment, use the
-backend's HTTPS URL and set `SMARTMOVE_CORS_ORIGINS` on the backend to the
-allowed frontend origin(s), separated by commas. See
-[backend/README.md](backend/README.md) for details.
+Open `http://localhost:8000/docs` to inspect the API. The React frontend is maintained in its own repository. For local development, configure its API URL to `http://localhost:8000`; for deployment, use the backend's HTTPS URL and configure `SMARTMOVE_CORS_ORIGINS`.
 
 ## Models and methodology
 
-The candidates are K-nearest neighbors, logistic regression, random forest,
-linear SVM, and RBF SVM. Each is a scikit-learn pipeline with scaling inside
-the pipeline. Small grid searches use macro F1 and `GroupKFold` with subject
-IDs. The random seed is 42 for stochastic estimators and permutation
-importance. The searched values are KNN neighbors 5/11 and uniform/distance
-weights; logistic-regression `C` 0.1/1/10; random-forest depth unlimited/20
-with 50 trees; linear-SVM `C` 0.1/1; and RBF-SVM `C` 1/10 with `gamma="scale"`.
-The linear SVM uses `LinearSVC` with tolerance 0.01 to keep grouped
-cross-validation practical on a laptop. Feature selection (`SelectKBest`) is
-inside its grouped-CV pipeline, so feature ranking is learned from each fold's
-training subjects only. The feature-count comparison uses the model with the
-highest grouped-CV macro F1; its scores are descriptive because that model was
-selected using the same training cross-validation.
+The comparison contains KNN, logistic regression, random forest, linear SVM, and RBF SVM. Hyperparameter search uses macro F1 and five-fold `GroupKFold` with subject IDs. The random seed is 42 for stochastic estimators and permutation importance. Scaling is included inside the model pipelines so each fold learns its transformation only from that fold's training subjects.
 
-`training_time_s` in the test results is the measured final fit on the complete
-official training split. `inference_time_s` is the elapsed time for one
-`predict` call over the official test rows. Feature-selection training time is
-the sum of the five fold fits; inference time is the mean per-sample prediction
-time across held-out folds.
+The recorded search spaces are:
 
+- KNN: `n_neighbors = [5, 11]`, `weights = ["uniform", "distance"]`.
+- Logistic regression: `C = [0.1, 1, 10]`.
+- Random forest: `n_estimators = [50]`, `max_depth = [None, 20]`.
+- Linear SVM: `C = [0.1, 1]`.
+- RBF SVM: `C = [1, 10]`, `gamma = ["scale"]`.
+
+The separate KNN scaling experiment found a grouped-CV macro F1 of 0.8902 without additional standardization and 0.8712 with standardization. The main comparison and its official test result currently use the standardized KNN pipeline; these two experiments must not be presented as the same configuration.
+
+Feature selection (`SelectKBest`) is fitted inside each grouped-CV fold. The feature-count comparison uses the model selected by training cross-validation, so its scores are descriptive rather than an independent estimate of generalization.
+
+`training_time_s` is the measured final fit on the complete official training split. `inference_time_s` is the elapsed time for one `predict` call over all official test rows. Feature-selection training time is the sum of the five fold fits; inference time is the mean per-sample prediction time across held-out folds.
