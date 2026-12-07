@@ -6,8 +6,11 @@ files and keeps participants together during grouped cross-validation.
 
 ## Dataset
 
-The UCI HAR Dataset is included in this submission under
-data/UCI HAR Dataset/. No separate download is required.
+The extracted UCI HAR dataset is not committed to this repository because
+`data/UCI HAR Dataset/` is excluded by `.gitignore`. Provision the official
+dataset separately and extract it under that path before running training,
+the Streamlit interface, or the FastAPI backend.
+
 Keep the following folder structure:
 
 ```text
@@ -26,7 +29,8 @@ data/
 ```
 
 The loader uses the 561 engineered features in `X_train.txt` and `X_test.txt`.
-It does not use or download any external data.
+The loader uses the 561 engineered features in `X_train.txt` and
+`X_test.txt`. It does not automatically download the dataset.
 
 ## Setup
 
@@ -83,6 +87,39 @@ python -m streamlit run app/streamlit_app.py
 The app loads the saved best pipeline, predicts a built-in observation from
 the training data, or accepts a CSV whose 561 feature names and order match
 `features.txt`. Uploaded values must be numeric and contain no missing values.
+
+
+## Run the SmartMove web API
+
+The React web interface is maintained in a separate Lovable-connected
+repository. This Python repository contains its FastAPI backend in
+`backend/`. The backend reuses the existing trained model and data loader; it
+does not retrain the model.
+
+Install the dependencies from the project root (the root requirements now
+include FastAPI, Uvicorn, and multipart upload support):
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+Start the API from the project root:
+
+```powershell
+uvicorn backend.main:app --reload --port 8000
+```
+
+Open http://localhost:8000/docs to inspect the API. The health endpoint is
+available at `/api/health`; it reports whether the saved model and required
+dataset files are present. The API process can start before the dataset is
+provisioned, but dataset-dependent endpoints return HTTP 503 until the
+required UCI HAR files are available.
+
+For the React frontend, configure `VITE_SMARTMOVE_API_URL` to
+`http://localhost:8000` during local development. For deployment, use the
+backend's HTTPS URL and set `SMARTMOVE_CORS_ORIGINS` on the backend to the
+allowed frontend origin(s), separated by commas. See
+[backend/README.md](backend/README.md) for details.
 
 ## Models and methodology
 
